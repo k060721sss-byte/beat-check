@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>박자 체크</title>
+<style>
+/* VOICE: 연습실 계기판 — 담백하고 숫자가 주인공
+   IDEA: 스튜디오 타이밍 미터
+   PICTURE: 큰 숫자 + 바늘 게이지 + 타점 그래프
+   COLOUR/TYPE: 웜 그레이 바탕, 빠름=주홍, 늦음=파랑 / 시스템 한글 고딕
+   LAYOUT: 위 미터, 가운데 설정, 아래 통계·그래프 */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe8,#151412);--panel:light-dark(#fffdf9,#1f1d1a);--ink:light-dark(#1c1a17,#eeeae3);--mute:light-dark(#6f6a62,#a09a90);--line:light-dark(#ddd6cb,#3a3630);--fast:#e2532f;--slow:#3a78e0;--soft:light-dark(#ebe5da,#2a2723)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px max(4vw,16px) 56px;display:grid;gap:16px}
+h1{font-size:30px;margin:0;letter-spacing:-.02em;line-height:1.1}
+.sub{color:var(--mute);margin:4px 0 0;font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.badge{font-size:13px;padding:6px 10px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.badge.ok{color:var(--ink)}
+.read{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;min-height:100px}
+.big{font-size:clamp(60px,12vw,104px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.word{font-size:24px;font-weight:650}
+.gauge{position:relative;height:58px;border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--fast) 22%,transparent),transparent 42%,transparent 58%,color-mix(in srgb,var(--slow) 22%,transparent));border:1px solid var(--line);margin-top:14px;overflow:hidden}
+.zone{position:absolute;left:37.5%;width:25%;top:0;bottom:0;background:var(--soft);opacity:.8}
+.mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--ink);opacity:.35}
+.needle{position:absolute;top:6px;bottom:6px;width:5px;margin-left:-2.5px;border-radius:3px;background:var(--ink);left:50%;transition:left .12s ease-out}
+.avg{position:absolute;bottom:0;width:0;height:0;margin-left:-8px;border:8px solid transparent;border-bottom-color:var(--ink);left:50%;opacity:0}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.beats{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.dot.on{background:var(--ink);border-color:var(--ink)}
+.dot.acc{width:22px;height:22px}
+.beats.muted .dot{border-style:dashed}
+.beats.muted .dot.on{background:transparent;border-color:var(--ink)}
+.blabel{font-size:14px;color:var(--mute);margin-left:6px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px 20px}
+label.t{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.row{display:flex;gap:6px;align-items:center}
+input[type=number]{width:84px;font:inherit;font-size:20px;font-weight:650;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;height:44px}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+select{font:inherit;font-size:16px;width:100%;height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:15px;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--slow);outline-offset:2px}
+.go{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:700;font-size:17px;padding:0 26px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.lvl{position:relative;height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin-top:6px}
+.lvl i{position:absolute;left:0;top:0;bottom:0;background:var(--mute);width:0}
+.lvl b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fast)}
+.status{font-size:14px;color:var(--mute);margin-top:12px;min-height:22px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:500}
+.tip{margin:14px 0 0;font-size:15px}
+.fig{position:relative;height:240px;margin-top:8px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+h2{font-size:18px;margin:0 0 6px}
+ol{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
+.small{font-size:14px;color:var(--mute)}
+@media(max-width:600px){th,td{padding:8px 4px;font-size:14px}.hide-s{display:none}}
+</style></head><body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>박자 체크</h1><p class="sub">클릭에 맞춰 치면 한 타마다 몇 ms 앞섰는지 바로 보여줘요.</p></div>
+    <span class="badge" id="calBadge">보정 전</span>
+  </div>
+
+  <section class="card">
+    <div class="read"><span class="big" id="big">—</span><span class="word" id="word">시작을 누르고 쳐보세요</span></div>
+    <div class="gauge"><div class="zone"></div><div class="mid"></div><div class="avg" id="avg"></div><div class="needle" id="needle"></div></div>
+    <div class="ticks"><span>← 60ms 빠름</span><span>±15ms</span><span>60ms 늦음 →</span></div>
+    <div class="beats" id="beats"></div>
+  </section>
+
+  <section class="card">
+    <div class="ctrls">
+      <div><label class="t" for="bpm">템포 (BPM)</label>
+        <div class="row"><button id="bm" aria-label="5 느리게">−5</button><input type="number" id="bpm" min="40" max="240"><button id="bp" aria-label="5 빠르게">+5</button></div>
+        <input type="range" id="bpmR" min="40" max="240" aria-label="템포 슬라이더"></div>
+      <div><label class="t" for="bpb">박자</label>
+        <select id="bpb"><option value="4">4/4</option><option value="3">3/4</option><option value="2">2/4</option></select>
+        <label class="t" for="sub" style="margin-top:10px">재는 단위</label>
+        <select id="sub"><option value="1">4분음표</option><option value="2">8분음표</option><option value="3">셋잇단</option><option value="4">16분음표</option></select></div>
+      <div><label class="t" for="gap">클릭 끄기 연습</label>
+        <select id="gap"><option value="0">끄지 않음</option><option value="2-2">2마디 켜고 2마디 끔</option><option value="4-4">4마디 켜고 4마디 끔</option><option value="1-3">1마디 켜고 3마디 끔</option></select>
+        <p class="small" style="margin:8px 0 0">꺼진 마디에선 속으로 세면서 계속 치세요. 급해지는 습관이 제일 잘 드러나요.</p></div>
+      <div><label class="t" for="thr">감지 기준 (낮을수록 예민)</label>
+        <input type="range" id="thr" min="0" max="100">
+        <div class="lvl" aria-hidden="true"><i id="lvl"></i><b id="thrMark"></b></div>
+        <p class="small" style="margin:6px 0 0">회색 막대가 빨간 선을 넘을 때만 한 타로 셉니다.</p></div>
+      <div><label class="t" for="mic">마이크</label>
+        <select id="mic"><option value="">자동 (폰·노트북 내장 마이크)</option></select>
+        <p class="small" id="micInfo" style="margin:8px 0 0">시작하거나 보정하면 내장 마이크를 찾아 씁니다. 이어폰 마이크는 피해요.</p></div>
+    </div>
+    <div class="acts"><button class="go" id="go">시작</button><button id="cal">지연 보정</button><button id="clr">기록 지우기</button></div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>지금까지</h2>
+    <table><thead><tr><th></th><th>타수</th><th>평균 쏠림</th><th>흔들림</th><th class="hide-s">±15ms 안</th></tr></thead><tbody id="stats"></tbody></table>
+    <p class="tip" id="tip"></p>
+    <div class="fig"><canvas id="cv"></canvas></div>
+    <p class="small" style="margin:4px 0 0">위쪽이 빠름, 아래쪽이 늦음. 속 빈 점은 클릭이 꺼진 마디에서 친 타, 선은 최근 8타 평균이에요.</p>
+  </section>
+
+  <section class="card">
+    <h2>처음 한 번만</h2>
+    <ol>
+      <li>폰은 <b>크롬</b>(안드로이드)이나 <b>사파리</b>(아이폰)로 열고, 마이크 권한을 허용하세요. 마이크는 이어폰 마이크 대신 폰·노트북 내장 마이크로 자동 선택돼요. 설정 칸의 '사용 중'에서 확인할 수 있어요.</li>
+      <li>연습 때 쓸 스피커나 이어폰을 폰·노트북 마이크 가까이 두고 <b>지연 보정</b>을 누르세요. 조용히 있으면 클릭 8번을 듣고 기기 지연을 자동으로 잽니다. 블루투스 이어폰도 이렇게 보정하면 쓸 수 있어요.</li>
+      <li>보정이 끝나면 <b>시작</b>(스페이스바)을 누르고 클릭에 맞춰 치세요. 스네어나 연습패드 한 개로 시작하는 게 제일 정확해요.</li>
+    </ol>
+    <p class="small" style="margin:10px 0 0">스피커로 클릭을 틀면 마이크가 클릭 소리도 들을 수 있어요. 보정할 때 감지 기준을 클릭보다 높게 맞춰두지만, 클릭이 타로 잡히면 감지 기준을 조금 올리거나 이어폰을 쓰세요. 설정과 보정값은 이 브라우저에 저장돼요. 템포·박자를 바꿔도 기록은 이어지고, 시작을 새로 누르거나 기록 지우기를 누를 때만 지워져요.</p>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={bpm:80,bpb:4,sub:1,gap:'0',thr:.12,lat:null,clickPeak:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem('beatcheck')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('beatcheck',JSON.stringify(S))}catch(e){}};
+const toV=t=>100*Math.log(t/.004)/Math.log(225), toT=v=>.004*Math.pow(225,v/100);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+let ctx=null,det=null,running=false,startT=0,beatN=0,nextT=0,timer=null,calib=null,lastLvl=0,dispLvl=0,dirty=true;
+const hits=[];
+
+const DET=`class Det{constructor(sr,emit){this.sr=sr;this.emit=emit;this.thr=.12;this.env=0;this.armed=true;this.last=-1e12;this.pend=0;this.hp=0;this.ht=0;this.pk=0;this.n=0}
+feed(c,f0){const sr=this.sr;for(let i=0;i<c.length;i++){const a=Math.abs(c[i]),f=f0+i;this.env=a>this.env?a:this.env*.9992;if(a>this.pk)this.pk=a;
+if(this.pend>0){if(a>this.hp)this.hp=a;if(--this.pend===0)this.emit({t:this.ht,p:this.hp})}
+if(this.armed){if(a>this.thr&&f-this.last>sr*.05){this.armed=false;this.last=f;this.ht=f/sr;this.hp=a;this.pend=Math.round(sr*.012)}}
+else if(this.env<this.thr*.45&&f-this.last>sr*.04)this.armed=true}
+if(++this.n%6===0){this.emit({l:this.pk});this.pk=0}}}`;
+
+function status(t){$('status').textContent=t}
+function onMsg(m){
+  if(m.l!=null){lastLvl=Math.max(lastLvl,m.l);if(calib&&calib.ph==='n')calib.noise=Math.max(calib.noise,m.l);return}
+  if(calib){if(calib.ph==='c')calib.hits.push(m);return}
+  onHit(m);
+}
+// ── 마이크 선택: 이어폰·블루투스 마이크를 피하고 기기 내장 마이크를 고른다 ──
+const AC={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+const BAD=/headset|bluetooth|airpods|buds|hands-?free|earphone|earpod|headphone|wired|usb|이어폰|헤드셋|헤드폰|블루투스|핸즈프리/i;
+const GOOD=/built-?in|internal|speakerphone|bottom|array|iphone|ipad|내장|기본|하단/i;
+const PSEUDO=new Set(['default','communications','']);
+let micStream=null,micSrc=null,detIn=null;
+const gum=c=>navigator.mediaDevices.getUserMedia({audio:c});
+async function audioInputs(){try{return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput')}catch(e){return[]}}
+function pickBuiltin(devs){
+  const ok=devs.filter(d=>!BAD.test(d.label));
+  const real=ok.filter(d=>!PSEUDO.has(d.deviceId));
+  return real.find(d=>GOOD.test(d.label))||real[0]||ok[0]||null;
+}
+function fillMics(devs){
+  const sel=$('mic'),cur=S.micId||'';
+  sel.innerHTML='<option value="">자동 (폰·노트북 내장 마이크)</option>'+devs.filter(d=>!PSEUDO.has(d.deviceId)).map((d,i)=>`<option value="${d.deviceId}">${(d.label||'마이크 '+(i+1)).replace(/</g,'&lt;')}${BAD.test(d.label)?' (이어폰)':''}</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';
+}
+async function openMic(){
+  let stream=null;
+  if(S.micId){try{stream=await gum({...AC,deviceId:{exact:S.micId}})}catch(e){stream=null}}
+  if(!stream)stream=await gum(AC); // 권한 요청 겸 기본 장치
+  const devs=await audioInputs();fillMics(devs);
+  if(!S.micId||!devs.some(d=>d.deviceId===S.micId)){
+    const cur=stream.getAudioTracks()[0],curId=cur.getSettings?cur.getSettings().deviceId:'';
+    const pick=pickBuiltin(devs);
+    if(pick&&pick.deviceId!==curId&&(BAD.test(cur.label)||!GOOD.test(cur.label))){
+      stream.getTracks().forEach(t=>t.stop());
+      try{stream=await gum({...AC,deviceId:{exact:pick.deviceId}})}catch(e){stream=await gum(AC)}
+    }
+  }
+  return stream;
+}
+async function connectMic(){
+  const stream=await openMic();
+  if(micSrc)micSrc.disconnect();
+  if(micStream)micStream.getTracks().forEach(t=>t.stop());
+  micStream=stream;micSrc=ctx.createMediaStreamSource(stream);micSrc.connect(detIn);
+  const tr=stream.getAudioTracks()[0];
+  tr.addEventListener('ended',()=>{if(micStream===stream)connectMic().catch(()=>status('마이크 연결이 끊겼어요. 다시 시작을 눌러주세요.'))});
+  const lab=tr.label||'기본 마이크';
+  $('micInfo').textContent='사용 중: '+lab+(BAD.test(lab)?' — 이어폰 마이크로 잡혔어요. 위 목록에서 내장 마이크를 골라보세요.':'');
+}
+async function initAudio(){
+  // 클릭(사용자 동작) 직후, 마이크 권한 창을 기다리기 전에 오디오를 만들고 깨운다.
+  // 권한 창이 오래 떠 있어도 첫 시작부터 클릭음이 나도록.
+  if(!ctx)ctx=new AudioContext({latencyHint:'interactive'});
+  const wake=ctx.state!=='running'?ctx.resume():null;
+  if(det&&micStream){if(wake)await wake;return true}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('이 브라우저에서는 마이크를 쓸 수 없어요. 크롬이나 사파리로 열어주세요.');return false}
+  if(!det){
+    const sink=ctx.createGain();sink.gain.value=0;sink.connect(ctx.destination);
+    try{
+      const code=DET+`;class P extends AudioWorkletProcessor{constructor(){super();this.d=new Det(sampleRate,m=>this.port.postMessage(m));this.port.onmessage=e=>{this.d.thr=e.data}}process(i){const c=i[0]&&i[0][0];if(c)this.d.feed(c,currentFrame);return true}}registerProcessor('det',P)`;
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
+      const node=new AudioWorkletNode(ctx,'det');
+      node.port.onmessage=e=>onMsg(e.data);
+      node.connect(sink);detIn=node;
+      det={set:v=>node.port.postMessage(v)};
+    }catch(e){
+      const Det=new Function(DET+';return Det')();
+      const d=new Det(ctx.sampleRate,onMsg);
+      const sp=ctx.createScriptProcessor(256,1,1);
+      sp.onaudioprocess=ev=>d.feed(ev.inputBuffer.getChannelData(0),Math.round((ev.playbackTime??ctx.currentTime)*ctx.sampleRate));
+      sp.connect(sink);detIn=sp;
+      det={set:v=>{d.thr=v}};
+    }
+    det.set(S.thr);
+  }
+  try{await connectMic()}
+  catch(e){status('마이크 권한이 필요해요. 주소창의 자물쇠(설정) 아이콘에서 마이크를 허용한 뒤 다시 눌러주세요.');return false}
+  if(ctx.state!=='running')await ctx.resume();
+  return true;
+}
+function click(t,acc,vol=.8){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=acc?1760:1180;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.001);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.06);
+}
+const pat=()=>S.gap==='0'?null:S.gap.split('-').map(Number);
+const isMuted=b=>{const p=pat();return !!p&&b%(p[0]+p[1])>=p[0]};
+function sched(){
+  const bd=60/S.bpm;
+  while(nextT<ctx.currentTime+.12){
+    const b=Math.floor(beatN/S.bpb);
+    if(!isMuted(b))click(nextT,beatN%S.bpb===0);
+    beatN++;nextT=startT+beatN*bd;
+  }
+}
+// 수정: keep=true면 기록을 유지한 채 다시 시작 (템포·박자 변경 시)
+async function start(keep=false){
+  if(calib)return;
+  if(!await initAudio())return;
+  if(!keep){hits.length=0;dirty=true}
+  startT=ctx.currentTime+.25;beatN=0;nextT=startT;running=true;
+  clearInterval(timer);timer=setInterval(sched,25);sched();
+  $('go').textContent='정지';
+  status(S.lat==null?'보정 전이라 숫자가 전체적으로 늦게 나올 수 있어요. 먼저 지연 보정을 해두면 정확해요.':'');
+}
+function stop(){running=false;clearInterval(timer);$('go').textContent='시작'}
+function restart(){if(running){stop();start(true)}}
+
+function onHit(m){
+  if(!running)return;
+  const c=m.t-(S.lat||0),gd=60/S.bpm/S.sub;
+  if(c<startT-gd/2)return;
+  const k=Math.round((c-startT)/gd),o=(c-(startT+k*gd))*1000;
+  hits.push({o,m:isMuted(Math.floor(k/S.sub/S.bpb))});
+  if(hits.length>3000)hits.shift();
+  showHit(o);dirty=true;
+}
+const fmt=o=>Math.abs(o)<=3?'0ms':`${Math.round(Math.abs(o))}ms ${o<0?'빠름':'늦음'}`;
+const col=o=>Math.abs(o)<=8?'var(--ink)':o<0?'var(--fast)':'var(--slow)';
+function showHit(o){
+  $('big').textContent=Math.round(Math.abs(o))+'ms';
+  $('big').style.color=col(o);
+  $('word').textContent=Math.abs(o)<=8?'정확':o<0?'빠름':'늦음';
+  $('word').style.color=col(o);
+  $('needle').style.left=(50+clamp(o,-60,60)/60*50)+'%';
+  $('needle').style.background=col(o);
+  const r=hits.slice(-16).map(h=>h.o),m=r.reduce((s,x)=>s+x,0)/r.length;
+  $('avg').style.opacity=1;$('avg').style.left=(50+clamp(m,-60,60)/60*50)+'%';
+}
+function st(a){const n=a.length;if(!n)return null;const m=a.reduce((s,x)=>s+x,0)/n;return{n,m,sd:Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/n),w:a.filter(x=>Math.abs(x)<=15).length/n}}
+function renderStats(){
+  const all=st(hits.map(h=>h.o)),on=st(hits.filter(h=>!h.m).map(h=>h.o)),off=st(hits.filter(h=>h.m).map(h=>h.o));
+  const row=(name,s)=>`<tr><td>${name}</td><td>${s?s.n:0}</td><td style="color:${s?col(s.m):'inherit'}">${s?fmt(s.m):'—'}</td><td>${s?'±'+Math.round(s.sd)+'ms':'—'}</td><td class="hide-s">${s?Math.round(s.w*100)+'%':'—'}</td></tr>`;
+  $('stats').innerHTML=row('전체',all)+(pat()?row('클릭 들릴 때',on)+row('클릭 없을 때',off):'');
+  let t='';
+  if(!all||all.n<16)t='16타 이상 치면 패턴을 짚어드릴게요.';
+  else{
+    if(all.m<-8)t=`평균 ${Math.round(-all.m)}ms 앞서 치고 있어요. 클릭 소리 바로 '뒤'에 얹는다는 느낌으로, 클릭을 먼저 듣고 치세요.`;
+    else if(all.m>8)t=`평균 ${Math.round(all.m)}ms 늦게 치고 있어요. 보정을 다시 해보고, 그래도 늦으면 클릭에 조금 더 붙여 보세요.`;
+    else t='평균은 클릭에 잘 붙어 있어요.';
+    if(on&&off&&on.n>=8&&off.n>=8&&off.m-on.m<-8)t+=` 클릭이 꺼지면 ${Math.round(on.m-off.m)}ms 더 빨라져요. 속으로 세는 박이 급해지는 패턴이에요.`;
+    if(all.sd>20)t+=` 흔들림이 큰 편이라, 템포를 10 정도 낮춰서 먼저 고르게 맞춰보세요.`;
+  }
+  $('tip').textContent=t;
+}
+function draw(){
+  const cv=$('cv'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const cs=getComputedStyle(document.body),ink=cs.color,fast=cs.getPropertyValue('--fast').trim(),slow=cs.getPropertyValue('--slow').trim(),soft=cs.getPropertyValue('--soft').trim(),mute=cs.getPropertyValue('--mute').trim();
+  const pts=hits.slice(-200),mx=pts.reduce((a,h)=>Math.max(a,Math.abs(h.o)),0);
+  const R=clamp(Math.ceil(mx/10)*10,40,Math.max(40,60000/S.bpm/S.sub/2));
+  const L=48,T=10,PW=W-L-8,PH=H-T-14,y=o=>T+PH/2+o/R*PH/2;
+  g.fillStyle=soft;g.fillRect(L,y(-15),PW,y(15)-y(-15));
+  g.font='12px system-ui';g.fillStyle=mute;g.textAlign='right';g.textBaseline='middle';
+  for(const v of [-R,0,R]){g.fillText(v===0?'0':(Math.abs(v)+'ms'),L-8,y(v));}
+  g.fillText('빠름',L-8,y(-R)+16);g.fillText('늦음',L-8,y(R)-16);
+  g.strokeStyle=ink;g.globalAlpha=.3;g.beginPath();g.moveTo(L,y(0));g.lineTo(L+PW,y(0));g.stroke();g.globalAlpha=1;
+  if(!pts.length){g.textAlign='center';g.fillText('아직 기록이 없어요',L+PW/2,T+PH/2-20);return}
+  const step=PW/Math.max(pts.length-1,30),x=i=>L+4+i*step;
+  pts.forEach((h,i)=>{const o=clamp(h.o,-R,R),c=Math.abs(h.o)<=8?ink:h.o<0?fast:slow;g.beginPath();g.arc(x(i),y(o),3.5,0,7);if(h.m){g.strokeStyle=c;g.lineWidth=1.5;g.stroke()}else{g.fillStyle=c;g.fill()}});
+  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();
+  pts.forEach((h,i)=>{const w=pts.slice(Math.max(0,i-7),i+1),m=w.reduce((s,q)=>s+q.o,0)/w.length;const Y=y(clamp(m,-R,R));i?g.lineTo(x(i),Y):g.moveTo(x(i),Y)});
+  g.stroke();
+}
+new ResizeObserver(()=>{dirty=true}).observe($('cv'));
+
+function buildBeats(){
+  $('beats').innerHTML=Array.from({length:S.bpb},(_,i)=>`<span class="dot${i?'':' acc'}"></span>`).join('')+'<span class="blabel" id="blabel"></span>';
+}
+let lastIdx=-1;
+function frame(){
+  dispLvl=Math.max(lastLvl,dispLvl*.85);lastLvl=0;
+  $('lvl').style.width=clamp(toV(Math.max(dispLvl,.004)),0,100)+'%';
+  if(running&&ctx){
+    const bd=60/S.bpm,idx=Math.floor((ctx.currentTime-(ctx.outputLatency||0)-startT)/bd);
+    if(idx!==lastIdx&&idx>=0){lastIdx=idx;const dots=$('beats').querySelectorAll('.dot'),mu=isMuted(Math.floor(idx/S.bpb));
+      dots.forEach((d,i)=>d.classList.toggle('on',i===idx%S.bpb));$('beats').classList.toggle('muted',mu);$('blabel').textContent=mu?'클릭 없음 — 속으로 세면서 계속':'';}
+  }else if(lastIdx!==-1){lastIdx=-1;$('beats').querySelectorAll('.dot').forEach(d=>d.classList.remove('on'));$('beats').classList.remove('muted');$('blabel').textContent=''}
+  if(dirty){dirty=false;renderStats();draw()}
+  requestAnimationFrame(frame);
+}
+
+async function calibrate(){
+  if(calib)return;
+  if(!await initAudio())return;
+  if(running)stop();
+  $('cal').disabled=true;
+  calib={ph:'n',noise:0,hits:[]};det.set(9);
+  status('보정 중… 조용히 계세요. 주변 소리를 듣는 중');
+  await new Promise(r=>setTimeout(r,700));
+  const thr=clamp(calib.noise*4,.008,.3);det.set(thr);calib.ph='c';
+  status('보정 중… 클릭 8번이 울려요. 치지 말고 들려주기만 하세요.');
+  const t0=ctx.currentTime+.3,ts=Array.from({length:8},(_,i)=>t0+i*.5);
+  ts.forEach(t=>click(t,false,1));
+  await new Promise(r=>setTimeout(r,4600));
+  const ds=[],ps=[];
+  for(const s of ts){const h=calib.hits.find(h=>h.t>=s-.005&&h.t<s+.35);if(h){ds.push(h.t-s);ps.push(h.p)}}
+  const noise=calib.noise;calib=null;
+  if(ds.length>=5){
+    const sd=[...ds].sort((a,b)=>a-b),iqr=sd[Math.floor(sd.length*.75)]-sd[Math.floor(sd.length*.25)];
+    S.lat=med(ds);S.clickPeak=med(ps);S.thr=clamp(Math.max(S.clickPeak*1.6,noise*6),.02,.9);save();
+    $('thr').value=toV(S.thr);
+    status(`보정 완료 — 기기 지연 ${Math.round(S.lat*1000)}ms를 빼고 잽니다.${iqr>.012?' 다만 측정값이 조금 들쭉날쭉했어요. 더 조용한 곳에서 한 번 더 해보면 좋아요.':''}`);
+  }else status('클릭 소리가 잘 안 들렸어요. 스피커 볼륨을 올리거나 이어폰을 마이크에 더 가까이 대고 다시 해주세요.');
+  det.set(S.thr);updBadge();updThr();$('cal').disabled=false;
+}
+function updBadge(){const b=$('calBadge');b.textContent=S.lat==null?'보정 전':`보정됨 · 지연 ${Math.round(S.lat*1000)}ms`;b.classList.toggle('ok',S.lat!=null)}
+function updThr(){$('thrMark').style.left=$('thr').value+'%'}
+
+function setBpm(v){S.bpm=clamp(Math.round(+v||S.bpm),40,240);$('bpm').value=S.bpm;$('bpmR').value=S.bpm;save();restart()}
+$('bpm').value=S.bpm;$('bpmR').value=S.bpm;$('bpb').value=S.bpb;$('sub').value=S.sub;$('gap').value=S.gap;$('thr').value=toV(S.thr);
+$('bpm').addEventListener('change',e=>setBpm(e.target.value));
+$('bpmR').addEventListener('input',e=>{$('bpm').value=e.target.value});
+$('bpmR').addEventListener('change',e=>setBpm(e.target.value));
+$('bm').onclick=()=>setBpm(S.bpm-5);$('bp').onclick=()=>setBpm(S.bpm+5);
+$('bpb').onchange=e=>{S.bpb=+e.target.value;save();buildBeats();restart()};
+$('sub').onchange=e=>{S.sub=+e.target.value;save();restart()};
+$('gap').onchange=e=>{S.gap=e.target.value;save();restart()};
+$('thr').oninput=e=>{S.thr=toT(+e.target.value);if(det)det.set(S.thr);updThr();save()};
+$('go').onclick=()=>running?stop():start();
+$('cal').onclick=calibrate;
+$('mic').onchange=async e=>{
+  S.micId=e.target.value;save();
+  if(!micStream)return;
+  try{await connectMic();status('마이크를 바꿨어요. 마이크마다 지연이 달라서 지연 보정을 한 번 다시 해주세요.')}
+  catch(err){status('그 마이크를 열 수 없어요. 다른 마이크를 골라주세요.')}
+};
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',async()=>{
+  if(!micStream)return;
+  fillMics(await audioInputs());
+  // 이어폰을 꽂거나 연결해도, 자동 모드면 내장 마이크로 다시 잡는다
+  if(!S.micId&&BAD.test(micStream.getAudioTracks()[0].label||''))connectMic().catch(()=>{});
+});
+$('clr').onclick=()=>{hits.length=0;dirty=true;$('big').textContent='—';$('big').style.color='';$('word').textContent='기록을 지웠어요';$('word').style.color='';$('avg').style.opacity=0;$('needle').style.left='50%'};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();running?stop():start()}});
+buildBeats();updBadge();updThr();requestAnimationFrame(frame);
+}
+</script>
+</body></html>
