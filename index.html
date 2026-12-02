@@ -316,11 +316,12 @@ async function calibrate(){
   await new Promise(r=>setTimeout(r,700));
   const thr=clamp(calib.noise*4,.008,.3);det.set(thr);calib.ph='c';
   status('보정 중… 클릭 8번이 울려요. 치지 말고 들려주기만 하세요.');
-  const t0=ctx.currentTime+.3,ts=Array.from({length:8},(_,i)=>t0+i*.5);
+  // 폰 브라우저는 왕복 지연이 300ms를 넘기도 해서, 클릭 간격 0.9초·찾는 범위 0.85초로 넉넉히 잡는다
+  const t0=ctx.currentTime+.3,ts=Array.from({length:8},(_,i)=>t0+i*.9);
   ts.forEach(t=>click(t,false,1));
-  await new Promise(r=>setTimeout(r,4600));
+  await new Promise(r=>setTimeout(r,8000));
   const ds=[],ps=[];
-  for(const s of ts){const h=calib.hits.find(h=>h.t>=s-.005&&h.t<s+.35);if(h){ds.push(h.t-s);ps.push(h.p)}}
+  for(const s of ts){const h=calib.hits.find(h=>h.t>=s-.005&&h.t<s+.85);if(h){ds.push(h.t-s);ps.push(h.p)}}
   const noise=calib.noise;calib=null;
   if(ds.length>=5){
     const sd=[...ds].sort((a,b)=>a-b),iqr=sd[Math.floor(sd.length*.75)]-sd[Math.floor(sd.length*.25)];
